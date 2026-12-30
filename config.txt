@@ -1,8 +1,10 @@
 ﻿# Configuração do painel. Depois de mudar: ícone na bandeja > "Recarregar".
 
-# papel  = ocupa a tela principal atrás dos ícones (papel de parede vivo)
-# widget = só a coluna de cartões, fixa no fundo do lado direito
-modo=papel
+# widget = coluna de cartões à direita da tela principal; fica no fundo e aparece na frente quando
+#          a área de trabalho é mostrada (Win+D). É o modo que funciona neste Windows.
+# papel  = tela inteira atrás dos ícones. NÃO aparece no Windows 11 build 26300 (versão de testes),
+#          que não mostra janelas de outros programas dentro da área de trabalho.
+modo=widget
 
 # quadros por segundo da animação (1 a 30). Menos = mais leve. Os números atualizam 1x por segundo.
 # A animação para sozinha quando uma janela maximizada cobre a tela.

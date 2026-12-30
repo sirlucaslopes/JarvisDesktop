@@ -84,6 +84,11 @@ namespace JarvisDesktop
             }
         }
 
+        public static void Note(string s)
+        {
+            try { File.AppendAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "painel.log"), DateTime.Now.ToString("s") + " " + s + Environment.NewLine); } catch { }
+        }
+
         public static void Log(Exception e)
         {
             try { File.AppendAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "erros.log"), DateTime.Now.ToString("s") + " " + e + Environment.NewLine); } catch { }

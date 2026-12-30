@@ -1,6 +1,6 @@
-# JarvisDesktop: painel no fundo da tela
+﻿# JarvisDesktop: painel no fundo da tela
 
-Um painel animado, estilo HUD, que fica **atrás dos ícones** da área de trabalho na tela principal e mostra ao vivo:
+Um painel animado, estilo HUD, na tela principal (lado direito). Ele fica no fundo, atrás das suas janelas, e vem para a frente quando você mostra a área de trabalho (Win+D ou o canto da barra de tarefas). Mostra ao vivo:
 
 - **CPU, RAM, GPU** (GTX 1650 e Iris Xe, cada uma com a sua memória), **disco** (tempo ativo, leitura/gravação, espaço no C:) e **rede**.
   Os contadores são os mesmos do Gerenciador de Tarefas.
@@ -27,8 +27,8 @@ Edite o `bin\config.txt` (bandeja → **Abrir config.txt**) e depois use bandeja
 
 | opção | o que faz |
 |---|---|
-| `modo=papel` | ocupa a tela principal atrás dos ícones (papel de parede vivo) |
-| `modo=widget` | só a coluna de cartões, num painel fixo no fundo, à direita, deixando o papel de parede à mostra |
+| `modo=widget` | (padrão) a coluna de cartões à direita, no fundo; aparece na frente com Win+D |
+| `modo=papel` | tela inteira atrás dos ícones, com o núcleo de anéis. **Não aparece no seu Windows** (build 26300, versão de testes): ele não mostra janelas de outros programas dentro da área de trabalho. Fica para quando o Windows voltar a permitir. |
 | `fps=6` | quadros por segundo da animação (1 a 30). Menos fica mais leve. Os números atualizam 1 vez por segundo. |
 | `cor=#00E5FF` | cor principal |
 | `claude=0` | esconde o cartão do Claude e não lê os arquivos dele |
@@ -40,6 +40,7 @@ Para ver o visual sem mexer na tela: `bin\JarvisDesktop.exe --foto teste.png`.
 
 - Com uma janela maximizada por cima (o normal enquanto você trabalha), a animação para: ~0,2% de CPU do PC e ~50 MB de RAM.
 - Com a área de trabalho à mostra: um quadro leva ~15–30 ms; a 6 fps, isso dá ~1–2% do PC.
+- Com o PC muito carregado (Gradle), ele pode levar até ~1 minuto para aparecer ao ligar: roda com prioridade baixa de propósito.
 - Ao ligar, ele lê de uma vez o histórico do Claude do dia (alguns segundos, em prioridade mínima). Depois lê só o que mudou, 1 vez por minuto.
 - O processo roda com prioridade "abaixo do normal", então uma compilação do Gradle sempre passa na frente.
 

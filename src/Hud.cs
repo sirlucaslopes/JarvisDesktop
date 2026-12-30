@@ -11,7 +11,7 @@ namespace JarvisDesktop
 {
     class Config
     {
-        public string Mode = "papel";   // papel = atrás dos ícones | widget = janela fixa no fundo, à direita
+        public string Mode = "widget";  // widget = janela fixa no fundo, à direita | papel = atrás dos ícones (não aparece no build 26300)
         public int Fps = 6;            // animação (1 a 30). Os números atualizam 1x por segundo.
         public Color Accent = Color.FromArgb(0, 229, 255);
         public bool ShowClaude = true;
@@ -44,7 +44,8 @@ namespace JarvisDesktop
         readonly Config cfg;
         readonly Sensors sens;
         readonly ClaudeStats claude;
-        readonly Timer frame = new Timer(), data = new Timer();
+        readonly Timer frame = new Timer(), data = new Timer(), desk = new Timer();
+        bool onTop;
         Bitmap staticLayer;
         IntPtr attachedTo = IntPtr.Zero;
         readonly DateTime t0 = DateTime.Now;
@@ -101,7 +102,12 @@ namespace JarvisDesktop
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            if (cfg.Mode == "widget") { Win.SetLayeredWindowAttributes(Handle, 0, 235, 2); SendToBottom(); }
+            if (cfg.Mode == "widget")
+            {
+                Win.SetLayeredWindowAttributes(Handle, 0, 235, 2); SendToBottom();
+                // Win+D esconde janelas comuns: quando a área de trabalho fica em primeiro plano, o widget sobe; depois volta ao fundo
+                desk.Interval = 300; desk.Tick += delegate { DeskWatch(); }; desk.Start();
+            }
             else Attach();
             sens.Update(); OnData();
             frame.Start(); data.Start();
@@ -120,12 +126,31 @@ namespace JarvisDesktop
             if (worker != IntPtr.Zero && defView != IntPtr.Zero)
             {
                 // Windows 11 24H2 em diante: tudo dentro do Progman; o painel vai entre os ícones e o papel de parede
+                MakeChild();
                 long ex = Win.GetWindowLongPtr(Handle, -20).ToInt64();
                 Win.SetWindowLongPtr(Handle, -20, new IntPtr(ex | 0x80000));
-                Win.SetLayeredWindowAttributes(Handle, 0, 255, 2);
-                Win.SetParent(Handle, progman);
-                parent = progman;
-                Win.SetWindowPos(Handle, defView, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+                useUlw = true;
+                Present(); // o 1º UpdateLayeredWindow tem de ser antes do SetParent; depois dele falha com erro 87
+                string modoPai = Environment.GetEnvironmentVariable("JARVIS_PAI");
+                if (modoPai == "topo")
+                {
+                    Win.SetParent(Handle, progman);
+                    parent = progman;
+                    Win.SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+                }
+                else if (modoPai == "worker")
+                {
+                    Win.SetParent(Handle, worker);
+                    parent = worker;
+                }
+                else
+                {
+                    // como os apps de papel de parede fazem no 24H2: filho do Progman, logo abaixo da camada dos ícones
+                    Win.SetParent(Handle, progman);
+                    parent = progman;
+                    Win.SetWindowPos(Handle, defView, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+                    if (LastChild(progman) != worker) Win.SetWindowPos(worker, new IntPtr(1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+                }
             }
             else
             {
@@ -137,12 +162,84 @@ namespace JarvisDesktop
                     return true;
                 }, IntPtr.Zero);
                 parent = w != IntPtr.Zero ? w : progman;
+                MakeChild();
                 Win.SetParent(Handle, parent);
             }
             Win.RECT pr; Win.GetWindowRect(parent, out pr);
             var scr = Screen.PrimaryScreen.Bounds;
             Win.SetWindowPos(Handle, IntPtr.Zero, scr.X - pr.Left, scr.Y - pr.Top, scr.Width, scr.Height, 0x0004 | 0x0010 | 0x0040);
             attachedTo = parent;
+            if (useUlw) Present();
+            Win.RECT me; Win.GetWindowRect(Handle, out me);
+            Program.Note(string.Format("fixado em {0} ({1}); painel em {2},{3},{4},{5}; pai em {6},{7},{8},{9}; exstyle {10:X}",
+                Win.ClassOf(parent), parent, me.Left, me.Top, me.Right, me.Bottom, pr.Left, pr.Top, pr.Right, pr.Bottom, Win.GetWindowLongPtr(Handle, -20).ToInt64()));
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+        static IntPtr LastChild(IntPtr p) { IntPtr c = GetWindow(p, 5); return c == IntPtr.Zero ? c : GetWindow(c, 1); }
+
+        // ---- entrega do quadro por UpdateLayeredWindow (necessário na área de trabalho do Windows 11 24H2+)
+        bool useUlw;
+        IntPtr memDC, dib, dibBits; Bitmap dibBmp; int dibW, dibH;
+
+        void Present()
+        {
+            int w = ClientSize.Width, h = ClientSize.Height;
+            if (w <= 0 || h <= 0) return;
+            if (dibBmp == null || dibW != w || dibH != h)
+            {
+                FreeDib();
+                var bi = new Win.BITMAPINFOHEADER { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
+                memDC = Win.CreateCompatibleDC(IntPtr.Zero);
+                dib = Win.CreateDIBSection(memDC, ref bi, 0, out dibBits, IntPtr.Zero, 0);
+                Win.SelectObject(memDC, dib);
+                dibBmp = new Bitmap(w, h, w * 4, System.Drawing.Imaging.PixelFormat.Format32bppPArgb, dibBits);
+                dibW = w; dibH = h;
+            }
+            using (var g = Graphics.FromImage(dibBmp)) PaintAll(g);
+            var size = new Win.SIZE { cx = w, cy = h }; var src = new Win.POINT();
+            var blend = new Win.BLENDFUNCTION { BlendOp = 0, BlendFlags = 0, SourceConstantAlpha = 255, AlphaFormat = 1 };
+            bool okUlw = Win.UpdateLayeredWindow(Handle, IntPtr.Zero, IntPtr.Zero, ref size, memDC, ref src, 0, ref blend, UlwFlags);
+            if (okUlw) ulwOk++; else ulwFail++;
+            if ((ulwOk + ulwFail) % 10 == 0) Program.Note("ulw ok/falha=" + ulwOk + "/" + ulwFail);
+            if (!okUlw && !ulwErrLogged)
+            {
+                ulwErrLogged = true;
+                Program.Note("UpdateLayeredWindow falhou, erro " + System.Runtime.InteropServices.Marshal.GetLastWin32Error() + " hwnd=" + Handle + " dc=" + memDC + " dib=" + dib + " bits=" + dibBits + " size=" + w + "x" + h + " ex=" + Win.GetWindowLongPtr(Handle, -20).ToInt64().ToString("X") + " st=" + Win.GetWindowLongPtr(Handle, -16).ToInt64().ToString("X"));
+            }
+        }
+        bool ulwErrLogged; int ulwOk, ulwFail;
+        static readonly uint UlwFlags = Environment.GetEnvironmentVariable("JARVIS_ULW") == "alpha" ? 2u : 4u; // 4 = ULW_OPAQUE (o painel é opaco)
+
+        void FreeDib()
+        {
+            if (dibBmp != null) dibBmp.Dispose();
+            if (dib != IntPtr.Zero) Win.DeleteObject(dib);
+            if (memDC != IntPtr.Zero) Win.DeleteDC(memDC);
+            dibBmp = null; dib = IntPtr.Zero; memDC = IntPtr.Zero;
+        }
+
+        void Redraw() { if (useUlw) Present(); else Invalidate(); }
+
+        /// Janela filha de verdade (WS_CHILD em vez de WS_POPUP): sem isso o Windows 11 24H2 não compõe o painel.
+        void MakeChild()
+        {
+            long st = Win.GetWindowLongPtr(Handle, -16).ToInt64();
+            st = (st & ~0x80000000L & ~0x00C00000L & ~0x00040000L) | 0x40000000L | 0x10000000L; // -POPUP -CAPTION -THICKFRAME +CHILD +VISIBLE
+            Win.SetWindowLongPtr(Handle, -16, new IntPtr(st));
+        }
+
+        void DeskWatch()
+        {
+            IntPtr fg = Win.GetForegroundWindow();
+            string cls = fg == IntPtr.Zero ? "" : Win.ClassOf(fg);
+            bool desktop = cls == "Progman" || cls == "WorkerW";
+            if (desktop && !onTop) { Win.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040); onTop = true; Redraw(); }
+            else if (!desktop && onTop && fg != Handle)
+            {
+                Win.SetWindowPos(Handle, new IntPtr(-2), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); // sai do "sempre visível"
+                SendToBottom(); onTop = false;
+            }
         }
 
         void SendToBottom() { Win.SetWindowPos(Handle, new IntPtr(1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); }
@@ -153,10 +250,10 @@ namespace JarvisDesktop
             if (dataTick > 1) sens.Update();
             if (cfg.Mode != "widget" && dataTick % 5 == 0 && (attachedTo == IntPtr.Zero || !Win.IsWindow(attachedTo) || Win.GetParent(Handle) != attachedTo))
                 Attach(); // o Explorer reiniciou
-            if (cfg.Mode == "widget" && dataTick % 3 == 0) SendToBottom();
+            if (cfg.Mode == "widget" && dataTick % 3 == 0 && !onTop) SendToBottom();
             bool was = covered;
             covered = DesktopCovered();
-            if (was && !covered) { frame.Start(); Invalidate(); } // a área de trabalho voltou a aparecer
+            if (was && !covered) { frame.Start(); Redraw(); } // a área de trabalho voltou a aparecer
             if (!was && covered) frame.Stop();                    // coberta: animação parada, quase zero de CPU
         }
 
@@ -180,13 +277,13 @@ namespace JarvisDesktop
             outPeak = Math.Max(op, outPeak * 0.80f); inPeak = Math.Max(ip, inPeak * 0.80f);
             for (int i = bars.Length - 1; i > 0; i--) bars[i] = bars[i - 1];
             bars[0] = outPeak;
-            if (!covered) Invalidate();
+            if (!covered) Redraw();
         }
 
         // ================================================================== desenho
         float S; float OX, OY; // escala e deslocamento
 
-        protected override void OnPaint(PaintEventArgs e) { PaintAll(e.Graphics); }
+        protected override void OnPaint(PaintEventArgs e) { if (!useUlw) PaintAll(e.Graphics); }
 
         /// Foto do painel (para conferir o visual sem mexer na tela): JarvisDesktop.exe --foto arquivo.png
         public Bitmap Snapshot()
@@ -196,8 +293,11 @@ namespace JarvisDesktop
             return b;
         }
 
+        int paints;
         void PaintAll(Graphics g)
         {
+            paints++;
+            if (paints == 1 || paints % 50 == 0) { Win.RECT me; Win.GetWindowRect(Handle, out me); Program.Note("desenho #" + paints + " cliente " + ClientSize + " janela " + me.Left + "," + me.Top + "," + me.Right + "," + me.Bottom + " visivel=" + Visible + " coberta=" + covered + " ulw ok/falha=" + ulwOk + "/" + ulwFail); }
             if (staticLayer == null || staticLayer.Width != ClientSize.Width || staticLayer.Height != ClientSize.Height) BuildStatic();
             g.CompositingQuality = CompositingQuality.HighSpeed;
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
@@ -574,7 +674,7 @@ namespace JarvisDesktop
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { frame.Dispose(); data.Dispose(); if (staticLayer != null) staticLayer.Dispose(); }
+            if (disposing) { frame.Dispose(); data.Dispose(); desk.Dispose(); if (staticLayer != null) staticLayer.Dispose(); FreeDib(); }
             base.Dispose(disposing);
         }
     }
