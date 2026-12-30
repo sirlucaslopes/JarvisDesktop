@@ -1,0 +1,15 @@
+﻿# Configuração do painel. Depois de mudar: ícone na bandeja > "Recarregar".
+
+# papel  = ocupa a tela principal atrás dos ícones (papel de parede vivo)
+# widget = só a coluna de cartões, fixa no fundo do lado direito
+modo=papel
+
+# quadros por segundo da animação (1 a 30). Menos = mais leve. Os números atualizam 1x por segundo.
+# A animação para sozinha quando uma janela maximizada cobre a tela.
+fps=6
+
+# cor principal (hexadecimal)
+cor=#00E5FF
+
+# 1 = mostra o uso do Claude Code (lido de %USERPROFILE%\.claude) | 0 = esconde
+claude=1
