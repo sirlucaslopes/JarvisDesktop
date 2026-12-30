@@ -13,7 +13,7 @@ namespace JarvisDesktop
         [STAThread]
         static void Main(string[] args)
         {
-            if (args.Length == 2 && args[0] == "--foto") { Foto(args[1]); return; }
+            if (args.Length >= 2 && args[0] == "--foto") { HudForm.Demo = Array.IndexOf(args, "--demo") > 0; Foto(args[1]); return; }
             bool first;
             using (var mtx = new Mutex(true, "JarvisDesktop.SingleInstance", out first))
             {

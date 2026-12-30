@@ -1,54 +1,73 @@
-﻿# JarvisDesktop: painel no fundo da tela
+﻿# JarvisDesktop
 
-Um painel animado, estilo HUD, na tela principal (lado direito). Ele fica no fundo, atrás das suas janelas, e vem para a frente quando você mostra a área de trabalho (Win+D ou o canto da barra de tarefas). Mostra ao vivo:
+Painel de monitoramento para a área de trabalho do Windows, no estilo de um HUD futurista: números ao vivo do computador, do áudio e do uso do Claude Code, num único `.exe` leve.
 
-- **CPU, RAM, GPU** (GTX 1650 e Iris Xe, cada uma com a sua memória), **disco** (tempo ativo, leitura/gravação, espaço no C:) e **rede**.
-  Os contadores são os mesmos do Gerenciador de Tarefas.
-- **Áudio**: o dispositivo de saída em uso, o volume (ou MUDO), barras com o som que está tocando, e se o **microfone** ou a **câmera** estão em uso e por qual programa.
-- **Claude Code**: sessões abertas agora e quais estão trabalhando, conversas com atividade hoje, respostas e tokens gerados nas últimas 5 h e no dia.
-  Tudo vem dos arquivos locais em `%USERPROFILE%\.claude`.
-  **O percentual do limite (janela de 5 h e semanal) não fica salvo no PC**: só aparece em claude.ai › Configurações › Uso. Por isso o painel não mostra esse número (e não inventa).
+<p align="center"><img src="docs/painel.png" alt="Painel JarvisDesktop" width="480"></p>
 
-É um programa só (`bin\JarvisDesktop.exe`), feito em C# e compilado com o compilador que já vem no Windows. Não instala nada e não muda nenhuma configuração do Windows: o papel de parede original continua lá e volta a aparecer quando o painel é desligado.
+## O que ele mostra
 
-## Ligar
+- **CPU e RAM**: uso atual, com histórico.
+- **GPU**: cada placa separada (por exemplo, NVIDIA dedicada e Intel integrada), com uso e memória.
+- **Disco**: tempo ativo, leitura/gravação e espaço livre no C:.
+- **Rede**: download e upload do adaptador em uso, com gráfico.
+- **Áudio**: o dispositivo de saída, o volume (ou MUDO), barras com o som que está tocando, e se o **microfone** ou a **câmera** estão em uso e por qual programa.
+- **Claude Code**: sessões abertas e quantas estão trabalhando, conversas do dia, respostas e tokens gerados nas últimas 5 h e no dia.
+  Esses dados vêm só dos arquivos locais em `%USERPROFILE%\.claude`. O percentual do limite (janela de 5 h e semanal) não fica salvo no PC, então o painel não mostra esse número (ele está em claude.ai › Configurações › Uso).
 
-Dê dois cliques em `bin\JarvisDesktop.exe` (ou rode `iniciar.cmd`). Aparece um ícone redondo na bandeja, perto do relógio.
+Os números de CPU, RAM, GPU, disco e rede vêm dos mesmos contadores que o Gerenciador de Tarefas usa.
 
-Para ligar junto com o Windows, ponha um atalho do `bin\JarvisDesktop.exe` na pasta que abre com **Win+R → `shell:startup`**.
+## Requisitos
 
-## Desligar
+- Windows 10 ou 11 (64 bits).
+- Nada para instalar: usa o .NET Framework 4, que já vem no Windows.
+- Não muda nenhuma configuração do Windows; o papel de parede continua o mesmo.
 
-Clique com o botão direito no ícone da bandeja → **Desligar o painel** (ou rode `parar.cmd`).
+## Como usar
 
-## Mudar
+**Ligar:** baixe o `JarvisDesktop.exe` da [release](../../releases) (ou compile, veja abaixo) e dê dois cliques. Aparece um ícone redondo na bandeja, perto do relógio.
+O painel fica no lado direito da tela principal, atrás das janelas, e vem para a frente quando você mostra a área de trabalho (Win+D).
 
-Edite o `bin\config.txt` (bandeja → **Abrir config.txt**) e depois use bandeja → **Recarregar**:
+**Desligar:** botão direito no ícone da bandeja → **Desligar o painel** (ou rode `parar.cmd`).
+
+**Ligar junto com o Windows:** ponha um atalho do `JarvisDesktop.exe` na pasta que abre com Win+R → `shell:startup`.
+
+## Configurar
+
+O `config.txt` fica ao lado do `.exe`. Para editar, use bandeja → **Abrir config.txt**; depois, bandeja → **Recarregar**.
 
 | opção | o que faz |
 |---|---|
-| `modo=widget` | (padrão) a coluna de cartões à direita, no fundo; aparece na frente com Win+D |
-| `modo=papel` | tela inteira atrás dos ícones, com o núcleo de anéis. **Não aparece no seu Windows** (build 26300, versão de testes): ele não mostra janelas de outros programas dentro da área de trabalho. Fica para quando o Windows voltar a permitir. |
-| `fps=6` | quadros por segundo da animação (1 a 30). Menos fica mais leve. Os números atualizam 1 vez por segundo. |
+| `modo=widget` | (padrão) coluna de cartões à direita, no fundo; vem para a frente com Win+D |
+| `modo=papel` | tela inteira atrás dos ícones, com um núcleo de anéis no centro. Em algumas versões de testes do Windows 11 (por exemplo, a build 26300) as janelas atrás dos ícones não aparecem; nesse caso, use `widget`. |
+| `fps=6` | quadros por segundo da animação (1 a 30). Os números atualizam 1 vez por segundo. |
 | `cor=#00E5FF` | cor principal |
 | `claude=0` | esconde o cartão do Claude e não lê os arquivos dele |
 
-Para mudar o desenho, edite os arquivos em `src\` e rode `build.cmd`. Antes, desligue o painel, porque o .exe em uso não pode ser substituído.
-Para ver o visual sem mexer na tela: `bin\JarvisDesktop.exe --foto teste.png`.
+## Compilar
+
+```
+build.cmd
+```
+
+O script usa o compilador C# que já vem no Windows (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`) e gera `bin\JarvisDesktop.exe` e `bin\config.txt`. Desligue o painel antes, porque um `.exe` em uso não pode ser substituído.
+
+Para ver o visual sem mexer na tela: `bin\JarvisDesktop.exe --foto teste.png`. Acrescente `--demo` para trocar os nomes (computador, aparelhos e sessões) por nomes genéricos, como no print acima.
 
 ## Consumo
 
-- Com uma janela maximizada por cima (o normal enquanto você trabalha), a animação para: ~0,2% de CPU do PC e ~50 MB de RAM.
-- Com a área de trabalho à mostra: um quadro leva ~15–30 ms; a 6 fps, isso dá ~1–2% do PC.
-- Com o PC muito carregado (Gradle), ele pode levar até ~1 minuto para aparecer ao ligar: roda com prioridade baixa de propósito.
-- Ao ligar, ele lê de uma vez o histórico do Claude do dia (alguns segundos, em prioridade mínima). Depois lê só o que mudou, 1 vez por minuto.
-- O processo roda com prioridade "abaixo do normal", então uma compilação do Gradle sempre passa na frente.
+- Enquanto uma janela maximizada cobre a tela, a animação para: ~0,2% de CPU e ~50 MB de RAM.
+- Com a área de trabalho à mostra, a 6 fps: ~1–2% de CPU.
+- Roda com prioridade "abaixo do normal", então compilações e jogos passam na frente.
+- O histórico do Claude é lido uma vez ao ligar. Depois disso, ele lê só o que mudou, 1 vez por minuto.
 
-## Arquivos
+## Código
 
-- `src\Native.cs`: chamadas do Windows (contadores de desempenho, nomes das GPUs, áudio, janela atrás dos ícones)
-- `src\Sensors.cs`: coleta dos números
-- `src\ClaudeStats.cs`: leitura dos registros do Claude Code
-- `src\Hud.cs`: desenho e janela
-- `src\Program.cs`: ícone da bandeja, recarregar, modo `--foto`
-- Se der erro, ele fica anotado em `bin\erros.log`.
+| arquivo | conteúdo |
+|---|---|
+| `src/Native.cs` | chamadas do Windows: contadores de desempenho (PDH), nomes das GPUs (DXGI), áudio (Core Audio), janela na área de trabalho |
+| `src/Sensors.cs` | coleta dos números |
+| `src/ClaudeStats.cs` | leitura dos registros locais do Claude Code |
+| `src/Hud.cs` | desenho e janela |
+| `src/Program.cs` | ícone da bandeja, recarregar, modo `--foto` |
+
+Se algo der errado, o erro fica anotado em `erros.log`, ao lado do `.exe`.

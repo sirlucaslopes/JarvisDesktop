@@ -40,6 +40,7 @@ namespace JarvisDesktop
 
     class HudForm : Form
     {
+        public static bool Demo; // --demo: troca nomes (máquina, aparelhos, sessões) por genéricos, para prints públicos
         public static bool WidgetMode; // lido antes do construtor (CreateParams roda dentro do construtor base)
         readonly Config cfg;
         readonly Sensors sens;
@@ -354,7 +355,7 @@ namespace JarvisDesktop
             using (var p = new Pen(Cdim, 1f)) { g.DrawLine(p, 250, 92, 1880, 92); g.DrawLine(p, 250, 92, 236, 106); }
             using (var b = new SolidBrush(Cdim))
             {
-                g.DrawString("SISTEMA  //  " + Environment.MachineName.ToUpperInvariant(), fSmall, b, 252, 66);
+                g.DrawString("SISTEMA  //  " + (Demo ? "NOTEBOOK" : Environment.MachineName.ToUpperInvariant()), fSmall, b, 252, 66);
                 g.DrawString("PAINEL DE MONITORAMENTO · TEMPO REAL", fTiny, b, 252, 98);
             }
             // anéis fixos do núcleo
@@ -519,7 +520,7 @@ namespace JarvisDesktop
             y = 433 + dy + 42;
             Txt(g, "▼ " + Rate(sens.NetRx), fBig, White, x + 26, y);
             Txt(g, "▲ " + Rate(sens.NetTx), fBody, C, x + 26, y + 40);
-            Txt(g, Short(sens.NetName, 40), fTiny, Cdim, x + 26, y + 68);
+            Txt(g, Short(Demo ? "Wi-Fi" : sens.NetName, 40), fTiny, Cdim, x + 26, y + 68);
             float mx = Math.Max(Math.Max(sens.HRx.Max(), sens.HTx.Max()), 64 * 1024);
             Spark(g, sens.HRx, x + 300, y - 2, 400, 80, mx, White);
             Spark(g, sens.HTx, x + 300, y - 2, 400, 80, mx, C);
@@ -527,7 +528,7 @@ namespace JarvisDesktop
             // ---- ÁUDIO
             y = 598 + dy + 42;
             float vol = sens.Volume * 100;
-            Txt(g, Short(sens.OutName, 44), fSmall, White, x + 26, y);
+            Txt(g, Short(Demo ? "Fones de ouvido Bluetooth" : sens.OutName, 44), fSmall, White, x + 26, y);
             float acx = x + 640, acy = y + 48, ar = 40;
             using (var p = new Pen(Color.FromArgb(40, C), 7f)) g.DrawArc(p, acx - ar, acy - ar, 2 * ar, 2 * ar, 135, 270);
             using (var p = new Pen(sens.Muted ? Red : C, 7f)) g.DrawArc(p, acx - ar, acy - ar, 2 * ar, 2 * ar, 135, Math.Max(1, 270 * vol / 100));
@@ -543,11 +544,11 @@ namespace JarvisDesktop
             // microfone e câmera
             bool mic = sens.MicApp != null, cam = sens.CamApp != null;
             Dot(g, x + 32, y + 100, mic ? Red : Color.FromArgb(80, C), mic);
-            Txt(g, mic ? "MICROFONE EM USO · " + sens.MicApp : "microfone livre", fSmall, mic ? Red : Cdim, x + 44, y + 91);
-            Txt(g, Short(sens.InName, 30), fTiny, Cdim, x + 330, y + 94);
+            Txt(g, mic ? "MICROFONE EM USO · " + (Demo ? "app" : sens.MicApp) : "microfone livre", fSmall, mic ? Red : Cdim, x + 44, y + 91);
+            Txt(g, Short(Demo ? "Microfone" : sens.InName, 30), fTiny, Cdim, x + 330, y + 94);
             if (mic) Meter(g, x + 330, y + 112, 200, 5, Math.Min(100, inPeak * 140));
             Dot(g, x + 32, y + 124, cam ? Amber : Color.FromArgb(80, C), cam);
-            Txt(g, cam ? "CÂMERA EM USO · " + sens.CamApp : "câmera livre", fTiny, cam ? Amber : Cdim, x + 44, y + 117);
+            Txt(g, cam ? "CÂMERA EM USO · " + (Demo ? "app" : sens.CamApp) : "câmera livre", fTiny, cam ? Amber : Cdim, x + 44, y + 117);
 
             // ---- CLAUDE
             y = 803 + dy + 42;
@@ -572,7 +573,7 @@ namespace JarvisDesktop
                 var s = cs.Open[i];
                 bool blink = s.Busy && ((int)(t * 2) % 2 == 0);
                 Dot(g, x + 32, ly + 9, s.Busy ? Amber : Color.FromArgb(120, C), blink);
-                Txt(g, Short(s.Name, 34) + (s.Busy ? "  · trabalhando" : "  · parada"), fSmall, s.Busy ? White : Cdim, x + 44, ly);
+                Txt(g, Short(Demo ? "Projeto " + (char)('A' + i) : s.Name, 34) + (s.Busy ? "  · trabalhando" : "  · parada"), fSmall, s.Busy ? White : Cdim, x + 44, ly);
                 ly += 22;
             }
             if (cs.Open.Count > 3) Txt(g, "+" + (cs.Open.Count - 3) + " outras", fTiny, Cdim, x + 44, ly + 2);
